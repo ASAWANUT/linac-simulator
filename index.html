@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Linear Accelerator Machine Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@500;700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060a12;--panel:#0c1220;--border:#1a2a45;
+  --accent:#00e5ff;--dim:#6a90b0;--text:#ddeeff;
+  --green:#39ff14;--yellow:#ffd700;--red:#ff3b3b;--orange:#ff7c00;
+  --neutron:#ff4466;
+  --mono:'Share Tech Mono',monospace;
+  --head:'Rajdhani',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Sarabun',sans-serif;}
+
+/* HEADER */
+header{height:56px;display:flex;align-items:center;gap:12px;padding:0 14px;
+  position:relative;overflow:hidden;
+  background:linear-gradient(90deg,#04060f,#0a1540,#180840,#0a1540,#04060f);
+  border-bottom:1px solid #4466ff66;flex-shrink:0;}
+header::after{content:'';position:absolute;top:0;left:-60%;width:50%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(120,160,255,0.13),rgba(180,80,255,0.10),transparent);
+  animation:headerSweep 3s ease-in-out infinite;pointer-events:none;z-index:0;}
+@keyframes headerSweep{0%{left:-60%;}100%{left:160%;}}
+header>*{position:relative;z-index:1;}
+.logo{border:1.5px solid #88aaff;border-radius:3px;width:36px;height:36px;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:7px;color:#88aaff;text-align:center;line-height:1.3;
+  background:rgba(100,140,255,0.08);}
+header h1{font-family:var(--head);font-size:15px;letter-spacing:2px;text-transform:uppercase;
+  background:linear-gradient(90deg,#60aaff,#cc88ff,#80ccff,#cc88ff,#60aaff);
+  background-size:300%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  animation:titleGrad 5s linear infinite;}
+@keyframes titleGrad{0%{background-position:0%}100%{background-position:300%}}
+header p{font-size:9px;color:#5588bb;font-family:var(--mono);}
+
+/* 2-COL LAYOUT */
+.app{display:grid;grid-template-columns:clamp(140px,38vw,175px) 1fr;height:calc(100vh - 56px);}
+.left{background:var(--panel);border-right:1px solid var(--border);overflow-y:auto;padding:6px;}
+.right{background:var(--panel);overflow-y:auto;padding:8px;}
+
+/* LEFT PANEL */
+.pt{font-family:var(--head);font-size:8px;letter-spacing:2px;text-transform:uppercase;
+  color:var(--accent);margin:0 0 5px;padding-bottom:3px;border-bottom:1px solid var(--border);}
+.cl{font-family:var(--mono);font-size:7px;color:#7aaac8;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px;}
+.cg{margin-bottom:7px;}
+hr{border:none;border-top:1px solid var(--border);margin:6px 0;}
+
+
+
+
+.srow{display:flex;align-items:center;gap:5px;}
+input[type=range]{flex:1;height:3px;-webkit-appearance:none;background:var(--border);border-radius:2px;outline:none;cursor:pointer;min-width:0;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:var(--accent);cursor:pointer;}
+.sval{font-family:var(--mono);font-size:9px;color:var(--accent);width:38px;flex-shrink:0;text-align:right;}
+
+/* RIGHT PANEL */
+.row2{display:flex;align-items:flex-start;gap:10px;}
+.rdlbl{font-family:var(--mono);font-size:8px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;}
+.rdval{font-family:var(--mono);font-size:15px;color:var(--green);line-height:1.1;}
+.rdunit{font-size:8px;color:var(--dim);}
+.rdval.warn{color:var(--yellow);}
+.rdout{margin-bottom:7px;}
+.rbadge{display:inline-block;padding:2px 7px;border-radius:2px;font-family:var(--mono);
+  font-size:9px;font-weight:bold;letter-spacing:1px;border:1px solid;margin-bottom:6px;}
+
+/* Gantry canvas */
+#gantryCanvas{display:block;border-radius:50%;}
+.gdeg{font-family:var(--mono);font-size:13px;color:var(--accent);text-align:center;
+  letter-spacing:2px;margin-top:3px;}
+.gsub{font-family:var(--mono);font-size:7px;color:var(--dim);text-align:center;
+  letter-spacing:2px;text-transform:uppercase;}
+
+/* Beam badge */
+.bbadge{font-family:var(--mono);font-size:9px;padding:3px 8px;border:1px solid;
+  letter-spacing:1px;margin-bottom:6px;display:inline-block;}
+.bbadge.off{border-color:var(--dim);color:var(--dim);}
+.mbadge{font-family:var(--mono);font-size:8px;padding:2px 7px;border:1px solid #b16cff;
+  color:#b16cff;background:rgba(177,108,255,.07);letter-spacing:1px;margin-bottom:6px;display:inline-block;}
+
+/* ON BEAM button */
+#runBtn{display:inline-block;padding:8px 22px;margin:6px 0;background:rgba(0,220,80,.15);
+  border:2px solid #00dc50;color:#00ff60;font-family:var(--head);
+  font-size:13px;font-weight:700;letter-spacing:2px;cursor:pointer;text-transform:uppercase;
+  transition:all .2s;box-shadow:0 0 14px rgba(0,220,80,.25);}
+#runBtn:hover{background:rgba(0,220,80,.28);}
+#runBtn.running{background:rgba(255,215,0,.12);border-color:var(--yellow);color:var(--yellow);
+  box-shadow:0 0 12px rgba(255,215,0,.3);}
+
+/* MU bar */
+.mupw{margin:2px 0 8px;}
+.mupwl{display:flex;justify-content:space-between;font-family:var(--mono);font-size:8px;color:var(--dim);margin-bottom:3px;}
+.mupwb{height:14px;background:#001a00;border-radius:3px;overflow:hidden;border:1px solid #1a4a1a;position:relative;}
+.mupwf{height:100%;background:var(--green);border-radius:2px;transition:width .1s;box-shadow:0 0 10px rgba(57,255,20,.6);}
+
+/* Bars */
+.bb-w{margin:3px 0;}.bb-l{font-family:var(--mono);font-size:8px;color:var(--dim);margin-bottom:2px;}
+.bb{height:5px;background:var(--border);border-radius:2px;overflow:hidden;}
+.bb-f{height:100%;border-radius:2px;transition:width .3s;}
+
+/* Field pills */
+.fstatus{display:flex;gap:4px;align-items:center;margin:4px 0;flex-wrap:wrap;}
+.fpill{font-family:var(--mono);font-size:8px;padding:2px 7px;border:1px solid var(--border);
+  color:var(--dim);border-radius:2px;white-space:nowrap;}
+.fpill.delivering{border-color:var(--green);color:var(--green);background:rgba(57,255,20,.08);}
+.fpill.done{color:#2a3a50;text-decoration:line-through;}
+.fpill.moving{border-color:var(--yellow);color:var(--yellow);animation:blink .5s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* Neutron */
+.nbox{background:#120816;border:1px solid var(--neutron);border-radius:3px;padding:6px 8px;margin-bottom:5px;}
+.ntimer{font-family:var(--mono);font-size:26px;text-align:center;letter-spacing:3px;}
+.bbadge.on{border-color:#ff0000;color:#000;background:#ff0000;animation:beamBlink .5s ease-in-out infinite;}
+.bbadge.rotating{border-color:var(--yellow);color:var(--yellow);background:rgba(255,215,0,.06);animation:rotatePulse 1s ease-in-out infinite;}
+@keyframes beamBlink{0%,100%{background:#ff0000;box-shadow:0 0 14px #ff0000;}50%{background:#cc0000;box-shadow:0 0 4px #ff000066;}}
+@keyframes rotatePulse{0%,100%{opacity:1;}50%{opacity:.5;}}
+
+.nsub{font-family:var(--mono);font-size:8px;color:#a06070;text-align:center;margin-top:2px;}
+.nbar{height:4px;background:#300818;border-radius:2px;overflow:hidden;margin-top:5px;}
+.nbar-f{height:100%;border-radius:2px;transition:width .5s;}
+
+/* Radiation cards */
+.rad-card{border:1px solid;border-radius:3px;padding:6px 8px;margin-bottom:5px;}
+.rad-title{font-family:var(--mono);font-size:8px;letter-spacing:2px;text-transform:uppercase;margin-bottom:3px;}
+.rad-row{display:flex;align-items:baseline;gap:6px;}
+.rad-val{font-family:var(--mono);font-size:16px;line-height:1.0;}
+.rad-unit{font-family:var(--mono);font-size:9px;}
+.rad-sub{font-family:var(--mono);font-size:8px;margin-top:2px;}
+.rad-bar{height:4px;border-radius:2px;margin-top:4px;transition:width .3s;}
+.card-xray{border-color:#4488ff;}.card-xray .rad-title,.card-xray .rad-val{color:#4488ff;}.card-xray .rad-unit,.card-xray .rad-sub{color:#4488ff66;}
+.card-neut{border-color:var(--neutron);}.card-neut .rad-title,.card-neut .rad-val{color:var(--neutron);}.card-neut .rad-unit,.card-neut .rad-sub{color:#ff446666;}
+.card-alpha{border-color:#ff9944;}.card-alpha .rad-title,.card-alpha .rad-val{color:#ff9944;}
+.card-beta{border-color:#cc88ff;}.card-beta .rad-title,.card-beta .rad-val{color:#cc88ff;}
+
+/* Dropdowns */
+.ddsel{width:100%;padding:5px 7px;background:#0a1628;border:1px solid var(--accent);
+  color:var(--accent);font-family:var(--mono);font-size:9px;cursor:pointer;
+  border-radius:2px;outline:none;-webkit-appearance:none;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2300e5ff'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 7px center;}
+.ddsel:disabled{opacity:.35;pointer-events:none;}
+.ddsel option{background:#0a1628;color:var(--text);}
+
+::-webkit-scrollbar{width:3px;}::-webkit-scrollbar-thumb{background:var(--border);}
+
+/* Left panel params */
+.lpval{margin-bottom:4px;}
+.lplbl{font-family:var(--mono);font-size:7px;color:#7aaac8;text-transform:uppercase;letter-spacing:.5px;}
+.lpnum{font-family:var(--mono);font-size:12px;color:var(--green);line-height:1.1;}
+.lpunit{font-size:7px;color:var(--dim);margin-left:2px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">LINAC<br>SIM</div>
+  <div>
+    <h1>Linear Accelerator Machine Simulator</h1>
+    <p>MLCi2 80 LEAF · 6/10/15/18 MV · ICRU REPORT 46 PHANTOM &nbsp;·&nbsp; <span style="color:#3a6a8a;">ASAWANUT WITWASUNANT B.Sc. &nbsp;CMUH</span></p>
+  </div>
+</header>
+
+<div class="app">
+
+<!-- LEFT -->
+<div class="left">
+  <div class="pt">📋 Site / Technique</div>
+  <div class="cg">
+    <select id="techSelect" onchange="selectTechById(this.value)" class="ddsel">
+      <optgroup label="── BRAIN ──">
+        <option value="h-2dlat">Brain 2D · 25fx · 200cGy</option>
+        <option value="h-wbrt">Brain VMAT · 25fx · 200cGy</option>
+        <option value="h-srt">Brain SRT · 5fx · 400cGy</option>
+      </optgroup>
+      <optgroup label="── H&N ──">
+        <option value="hn-2d">H&N 2D · 25fx · 200cGy</option>
+        <option value="hn-vmat">H&N VMAT · 25fx · 200cGy</option>
+      </optgroup>
+      <optgroup label="── NPC ──">
+        <option value="nc-vmat">NPC VMAT · 33fx · 200cGy</option>
+      </optgroup>
+      <optgroup label="── CHEST ──">
+        <option value="ch-2d">Chest 2D · 15fx · 267cGy</option>
+        <option value="ch-vmat">Chest VMAT · 15fx · 267cGy</option>
+        <option value="ch-sbrt">Lung SBRT · 3fx · 1800cGy</option>
+      </optgroup>
+      <optgroup label="── BREAST ──">
+        <option value="pv-2d">Lt.Breast 2D · 16fx · 265cGy</option>
+        <option value="pv-vmat">Breast VMAT · 16fx · 265cGy</option>
+      </optgroup>
+      <optgroup label="── PELVIS ──">
+        <option value="cx-vmat">Ca Cervix VMAT · 25fx · 180cGy</option>
+        <option value="rc-lcrt">Ca Rectum LCRT · 28fx · 180cGy</option>
+        <option value="rc-scprt">Ca Rectum SCPRT · 5fx · 500cGy</option>
+        <option value="pros-conv">Prostate Conv · 28fx · 200cGy</option>
+        <option value="pros-hypo">Prostate Hypo · 20fx · 300cGy</option>
+        <option value="pros-sbrt">Prostate SBRT · 5fx · 725cGy</option>
+      </optgroup>
+      <optgroup label="── SPINE ──">
+        <option value="sp-ap" selected>Spine 2D · 5fx · 400cGy</option>
+        <option value="sp-vmat">Spine VMAT · 5fx · 400cGy</option>
+      </optgroup>
+    </select>
+  </div>
+
+  <div class="pt">⚡ Energy</div>
+  <div class="cg">
+    <select id="energySelect" onchange="setE(this.value)" class="ddsel">
+      <option value="6MV">6 MV</option>
+      <option value="10MV" selected>10 MV</option>
+      <option value="15MV">15 MV</option>
+      <option value="18MV">18 MV</option>
+      <option value="6FFF">6 FFF</option>
+      <option value="10FFF">10 FFF</option>
+      <option value="15FFF">15 FFF</option>
+      <option value="18FFF">18 FFF</option>
+    </select>
+  </div>
+
+  <div class="pt">📈 Dose Rate</div>
+  <div class="cg">
+    <select id="drSelect" onchange="setDR(this.value)" class="ddsel">
+      <option value="50">50 MU/min</option>
+      <option value="150">150 MU/min</option>
+      <option value="300">300 MU/min</option>
+      <option value="450">450 MU/min</option>
+      <option value="600" selected>600 MU/min</option>
+    </select>
+  </div>
+  <div class="pt">🔧 Controls</div>
+  <div class="cg">
+    <div class="cl">Field (cm)</div>
+    <div class="srow"><input type="range" id="fsSlider" min="0" max="40" value="10" step="0.5" oninput="setFS(this.value)"><span class="sval" id="fsVal">10</span></div>
+  </div>
+  <div class="cg">
+    <div class="cl">Rx (cGy)</div>
+    <div class="srow"><input type="range" id="rxSlider" min="100" max="5000" value="200" step="50" oninput="setRx(this.value)"><span class="sval" id="rxVal">200</span></div>
+  </div>
+  <!-- RF Waveform — Forward / Filled / Reflection -->
+  <div class="cl" style="margin-bottom:3px;margin-top:5px;">RF PULSE WAVEFORM</div>
+  <canvas id="waveCanvas" width="143" height="80" style="display:block;border:1px solid var(--border);border-radius:2px;background:#060a12;"></canvas>
+  <div style="display:flex;gap:8px;margin-top:2px;font-family:var(--mono);font-size:7px;">
+    <span style="color:#00aaff;">— Forward</span>
+    <span style="color:#ff44aa;">— Filled</span>
+    <span style="color:#00ddaa;">— Reflection</span>
+  </div>
+
+  <hr>
+  <!-- BEAM PARAMETERS (left panel bottom) -->
+  <div class="pt">📊 Parameters</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1px 6px;">
+    <div class="lpval"><div class="lplbl">Tissue Path</div><div class="lpnum" id="lpThick">22.0<span class="lpunit">cm</span></div></div>
+    <div class="lpval"><div class="lplbl">HVL Layers</div><div class="lpnum" id="lpHVL">1.39<span class="lpunit">HVL</span></div></div>
+    <div class="lpval"><div class="lplbl">Transmission</div><div class="lpnum" id="lpTrans" style="color:var(--yellow)">38.3<span class="lpunit">%</span></div></div>
+    <div class="lpval"><div class="lplbl">Monitor Units</div><div class="lpnum" id="lpMU">203<span class="lpunit">MU</span></div></div>
+    <div class="lpval"><div class="lplbl">Beam-on Time</div><div class="lpnum" id="lpTime">20.3<span class="lpunit">s</span></div></div>
+    <div class="lpval"><div class="lplbl">Target Dose</div><div class="lpnum" id="lpDose" style="color:var(--accent)">200<span class="lpunit">cGy</span></div></div>
+  </div>
+
+  <hr>
+  <!-- GUN CURRENT & WAVEFORM -->
+  <div class="pt">⚡ Beam Delivery</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1px 6px;margin-bottom:6px;">
+    <div class="lpval"><div class="lplbl">Gun Current</div><div class="lpnum" id="lpGun" style="color:#39ff14">0<span class="lpunit">mA</span></div></div>
+    <div class="lpval"><div class="lplbl">Dose Rate</div><div class="lpnum" id="lpDR" style="color:#39ff14">0<span class="lpunit">MU/min</span></div></div>
+    <div class="lpval"><div class="lplbl">Pulse Freq</div><div class="lpnum" id="lpFreq" style="color:#ffd700">0<span class="lpunit">Hz</span></div></div>
+    <div class="lpval"><div class="lplbl">Energy</div><div class="lpnum" id="lpEkV" style="color:#00c8ff">0<span class="lpunit">MV</span></div></div>
+  </div>
+</div>
+<div class="right">
+
+  <!-- TOP ROW: badges left, gantry circle right -->
+  <div class="row2" style="align-items:stretch;min-height:155px;">
+    <div style="display:flex;flex-direction:column;justify-content:space-between;">
+      <div>
+        <div class="pt">📊 Beam Parameters</div>
+        <div class="rbadge" id="rbadge" style="border-color:var(--accent);color:var(--accent);">PELVIS</div><br>
+        <span class="bbadge off" id="beamBadge">✓ CLEAR</span>
+        <span class="mbadge" id="modeBadge">VMAT</span>
+        <div class="fstatus" id="fstatusBar"></div>
+      </div>
+      <button id="runBtn" onclick="toggleRun()">⚡ ON BEAM</button>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:center;margin:0 auto;margin-top:0;">
+      <canvas id="gantryCanvas" width="120" height="120"></canvas>
+      <div class="gdeg" id="gDeg">180.0°</div>
+      <div class="gsub">GANTRY</div>
+      <div style="font-family:var(--mono);font-size:7px;color:#334455;text-align:center;letter-spacing:1px;">foot view</div>
+    </div>
+  </div>
+  <div class="mupw">
+    <div class="mupwl"><span>MU DELIVERED</span><span id="muLbl">0 / 0</span></div>
+    <div class="mupwb"><div class="mupwf" id="muFill" style="width:0%"></div></div>
+  </div>
+  <!-- ✓ MU VERIFICATION — inline under bar -->
+  <div style="display:flex;gap:12px;align-items:baseline;padding:3px 2px 6px;font-family:var(--mono);">
+    <span style="font-size:8px;color:#446688;">✓ MU VERIFY</span>
+    <span style="font-size:7px;color:#6a90b0;">Plan</span><span style="font-size:11px;color:#88aacc;" id="muPlan">—</span>
+    <span style="font-size:7px;color:#6a90b0;">Del</span><span style="font-size:11px;color:#88aacc;" id="muDel">—</span>
+    <span style="font-size:7px;color:#6a90b0;">Δ</span><span style="font-size:11px;color:#aaccff;" id="muDelta">—</span>
+    <span style="font-size:9px;" id="muVerifyStatus"></span>
+  </div>
+  <hr>
+
+  <!-- Neutron -->
+  <!-- Neutron section — hidden when no neutron energy -->
+  <div id="neutronSection">
+  <div class="nbox">
+    <div class="ntitle">☢ Neutron Clearance</div>
+    <div class="ntimer" id="ntimer">—</div>
+    <div class="nsub" id="nsub">10MV — est.</div>
+    <div class="nbar"><div class="nbar-f" id="nbarF" style="width:0%"></div></div>
+    <div id="neutronWarn" style="display:none;margin-top:7px;border-top:1px solid #3a0818;padding-top:6px;">
+      <div style="font-family:var(--mono);font-size:8px;color:#ff446688;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">⚠ Neutron @ Gantry Head</div>
+      <div style="font-family:var(--mono);font-size:8px;color:#b06878;line-height:1.6;">
+        Neutron สะสมใน<span style="color:#ff4466;"> gantry head housing</span><br>
+        จาก photonuclear reaction ใน target/flattener<br><br>
+        <span style="color:var(--orange);">· penetrating ทะลุ shielding ได้</span><br>
+        <span style="color:var(--orange);">· ไม่มีสี ไม่มีเสียง ตรวจไม่ได้ด้วยตา</span><br>
+        <span style="color:#ff4466;">· dose rate สูงสุดที่ 0–30cm จาก gantry</span><br>
+        <span style="color:#ff4466;">· เพิ่ม cancer risk &amp; เสี่ยง cataract</span><br><br>
+      </div>
+    </div>
+  </div>
+  <div class="rad-card card-neut">
+    <div class="rad-title">⚛ Neutron (n)</div>
+    <div class="rad-row"><div class="rad-val" id="rneutV">—</div><div class="rad-unit">mSv/field</div></div>
+    <div class="rad-sub" id="rneutS">10MV+ เท่านั้น</div>
+    <div class="rad-bar" id="rneutB" style="background:var(--neutron);width:0%"></div>
+  </div>
+  </div><!-- /neutronSection -->
+  <hr id="neutronHr">
+
+  <!-- Radiation cards -->
+  <div class="pt">☢ Radiation Types</div>
+  <div class="rad-card card-xray">
+    <div class="rad-title">📡 X-Ray Scatter</div>
+    <div class="rad-row"><div class="rad-val" id="rxrayV">—</div><div class="rad-unit">% @ 1m</div></div>
+    <div class="rad-sub" id="rxrayS">Compton scatter</div>
+    <div class="rad-bar" id="rxrayB" style="background:#4488ff;width:0%"></div>
+  </div>
+
+  <!-- FFF section — hidden for non-FFF energies -->
+  <div id="fffSection">
+  <div class="rad-card card-alpha">
+    <div class="rad-title">α Alpha <span style="font-size:8px;opacity:.5">— FFF only</span></div>
+    <div class="rad-row"><div class="rad-val" id="ralphaV">—</div><div class="rad-unit">μSv/field</div></div>
+    <div class="rad-sub" id="ralphaS">range &lt;5cm · ถูก stop ที่ผิวหนัง</div>
+    <div class="rad-bar" id="ralphaB" style="background:#ff9944;width:0%"></div>
+    <div style="font-family:var(--mono);font-size:7px;color:#ff994466;margin-top:4px;line-height:1.5;border-top:1px solid #ff994422;padding-top:4px;">
+      จาก photonuclear activation ใน target · range &lt;5cm ในอากาศ<br>
+      ถูก stop โดย gantry housing ก่อนออกมา · <span style="color:#ff9944;">ไม่ต้องรอ</span>
+    </div>
+  </div>
+  <div class="rad-card card-beta">
+    <div class="rad-title">β Beta <span style="font-size:8px;opacity:.5">— FFF only</span></div>
+    <div class="rad-row"><div class="rad-val" id="rbetaV">—</div><div class="rad-unit">mSv/field</div></div>
+    <div class="rad-sub" id="rbetaS">activated Cu/Al · ถูก stop ที่ housing</div>
+    <div class="rad-bar" id="rbetaB" style="background:#cc88ff;width:0%"></div>
+    <div style="font-family:var(--mono);font-size:7px;color:#cc88ff55;margin-top:4px;line-height:1.5;border-top:1px solid #cc88ff22;padding-top:4px;">
+      Cu-64 / Al-28 จาก activated MLC · T½~10min · leak ผ่าน MLC gap ได้บ้าง<br>
+      แต่ intensity ต่ำมาก · bremsstrahlung X-ray ที่เกิดก็ &lt;&lt; dose limit<br>
+      IAEA/NCRP: <span style="color:#cc88ff;">ไม่มี clearance time สำหรับ β</span> · neutron เท่านั้นที่ต้องรอ
+    </div>
+  </div>
+  </div><!-- /fffSection -->
+
+  <hr>
+
+  <!-- ═══ RADIOBIOLOGY ═══ -->
+  <div class="pt">☢ Radiobiology</div>
+  <div class="nbox" style="border-color:#6644aa;">
+    <div style="font-family:var(--mono);font-size:8px;color:#6644aa;letter-spacing:1px;margin-bottom:6px;" id="rbSiteLabel">— / — fx</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px 8px;margin-bottom:6px;">
+      <div class="lpval"><div class="lplbl">Dose/fx</div><div class="lpnum" id="rbD" style="color:#aa88ff;">—<span class="lpunit">cGy</span></div></div>
+      <div class="lpval"><div class="lplbl">Fractions</div><div class="lpnum" id="rbFx" style="color:#aa88ff;">—</div></div>
+      <div class="lpval"><div class="lplbl">Total Dose</div><div class="lpnum" id="rbTotal" style="color:#cc88ff;">—<span class="lpunit">cGy</span></div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;border-top:1px solid #3322aa;padding-top:5px;">
+      <div class="lpval"><div class="lplbl">α/β</div><div class="lpnum" id="rbAB" style="color:#aa88ff;">—<span class="lpunit">Gy</span></div></div>
+      <div class="lpval"><div class="lplbl">d (Gy/fx)</div><div class="lpnum" id="rbDGy" style="color:#aa88ff;">—<span class="lpunit">Gy</span></div></div>
+      <div class="lpval"><div class="lplbl" style="color:#cc88ff;">BED</div><div class="lpnum" id="rbBED" style="color:#cc88ff;font-size:14px;">—<span class="lpunit">Gy</span></div></div>
+      <div class="lpval"><div class="lplbl" style="color:#88ccff;">EQD2</div><div class="lpnum" id="rbEQD2" style="color:#88ccff;font-size:14px;">—<span class="lpunit">Gy</span></div></div>
+    </div>
+    <div style="font-family:var(--mono);font-size:7px;color:#3322aa;margin-top:4px;" id="rbNote">BED = D(1 + d/α/β) · EQD2 = BED/(1+2/α/β)</div>
+  </div>
+
+  <!-- ═══ OUTPUT FACTOR ═══ -->
+  <div class="nbox" style="border-color:#2244aa;margin-top:5px;">
+    <div style="font-family:var(--mono);font-size:8px;color:#6688cc;letter-spacing:1px;margin-bottom:5px;">📐 OUTPUT FACTOR (Sc·Sp)</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px 6px;">
+      <div class="lpval"><div class="lplbl">Sc (collimator)</div><div class="lpnum" id="ofSc" style="color:#88aaff;">—</div></div>
+      <div class="lpval"><div class="lplbl">Sp (phantom)</div><div class="lpnum" id="ofSp" style="color:#88aaff;">—</div></div>
+      <div class="lpval"><div class="lplbl">Sc·Sp (total)</div><div class="lpnum" id="ofTotal" style="color:#aaccff;">—</div></div>
+    </div>
+    <div style="margin-top:4px;">
+      <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:7px;color:var(--dim);margin-bottom:2px;">
+        <span>OF</span><span id="ofBar_lbl">—</span>
+      </div>
+      <div style="height:4px;background:#1a2a40;border-radius:2px;">
+        <div id="ofBar" style="height:100%;width:0%;background:#4488ff;border-radius:2px;transition:width .3s;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TMR / PDD ═══ -->
+  <div class="nbox" style="border-color:#224422;margin-top:5px;">
+    <div style="font-family:var(--mono);font-size:8px;color:#668855;letter-spacing:1px;margin-bottom:5px;">📊 DEPTH DOSE</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px 6px;">
+      <div class="lpval"><div class="lplbl">dmax (cm)</div><div class="lpnum" id="ddDmax" style="color:#88cc88;">—</div></div>
+      <div class="lpval"><div class="lplbl">TMR @ mid</div><div class="lpnum" id="ddTMR" style="color:#88cc88;">—</div></div>
+      <div class="lpval"><div class="lplbl">PDD @ mid</div><div class="lpnum" id="ddPDD" style="color:#aaccaa;">—<span class="lpunit">%</span></div></div>
+    </div>
+  </div>
+
+  <!-- ═══ BEAM QUALITY ═══ -->
+  <div class="nbox" style="border-color:#334422;margin-top:5px;">
+    <div style="font-family:var(--mono);font-size:8px;color:#668844;letter-spacing:1px;margin-bottom:4px;">📈 BEAM PROFILE</div>
+    <div style="display:flex;gap:4px;margin-bottom:3px;">
+      <span id="bqFlat"  style="font-family:var(--mono);font-size:7px;color:#88cc44;"></span>
+      <span id="bqSym"   style="font-family:var(--mono);font-size:7px;color:#44ccaa;margin-left:auto;"></span>
+      <span id="bqPen"   style="font-family:var(--mono);font-size:7px;color:#ffcc44;margin-left:8px;"></span>
+      <span id="bqLeak"  style="font-family:var(--mono);font-size:7px;color:#ff8888;margin-left:8px;"></span>
+    </div>
+    <canvas id="profileCanvas" width="287" height="70"
+      style="display:block;width:100%;height:70px;border:1px solid #223322;border-radius:2px;background:#040c08;"></canvas>
+    <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:6px;color:#334433;margin-top:2px;">
+      <span>-FS/2</span><span>CAX</span><span>+FS/2</span>
+    </div>
+  </div>
+
+  <!-- ═══ INTERLOCKS ═══ -->
+  <div class="nbox" style="border-color:#1a3a2a;margin-top:5px;">
+    <div style="font-family:var(--mono);font-size:8px;color:#448866;letter-spacing:1px;margin-bottom:5px;">🔒 INTERLOCKS</div>
+    <div id="interlockGrid" style="display:flex;flex-direction:column;gap:3px;"></div>
+  </div>
+
+
+
+</div>
+</div>
+
+<script>
+// ══════════ DATA ══════════
+const EP={
+  '6MV': {hvl:13.3,color:'#00c8ff',fff:false,neutron:false,                dr:600},
+  '10MV':{hvl:15.9,color:'#ff9500',fff:false,neutron:true, nF:.015,         dr:600},
+  '15MV':{hvl:17.5,color:'#ff6600',fff:false,neutron:true, nF:.038,         dr:600},
+  '18MV':{hvl:18.4,color:'#ff3300',fff:false,neutron:true, nF:.062,         dr:600},
+  '6FFF':{hvl:13.0,color:'#90e8ff',fff:true, neutron:false,alpha:true,beta:true,dr:600},
+  '10FFF':{hvl:15.5,color:'#ffc060',fff:true,neutron:true, nF:.008,alpha:true,beta:true,dr:600},
+  '15FFF':{hvl:17.2,color:'#ffaa44',fff:true,neutron:true, nF:.020,alpha:true,beta:true,dr:600},
+  '18FFF':{hvl:18.0,color:'#ff8833',fff:true,neutron:true, nF:.032,alpha:true,beta:true,dr:600},
+};
+const RADS={
+  xray: {'6MV':.10,'10MV':.14,'15MV':.18,'18MV':.20,'6FFF':.09,'10FFF':.12,'15FFF':.16,'18FFF':.18},
+  neut: {'10MV':.24,'15MV':.62,'18MV':1.05,'10FFF':.12,'15FFF':.31,'18FFF':.52},
+  alpha:{'6FFF':.08,'10FFF':.15,'15FFF':.20,'18FFF':.28},
+  beta: {'6FFF':.22,'10FFF':.38,'15FFF':.52,'18FFF':.70},
+};
+const REG={
+  head:     {name:'BRAIN',      ap:18,lat:16,badge:'#00aaff'},
+  headneck: {name:'HEAD+NECK', ap:14,lat:13,badge:'#5bb8d4'},
+  neckchest:{name:'NPC',ap:22,lat:26,badge:'#00d4ff'},
+  chest:    {name:'CHEST',     ap:21,lat:32,badge:'#00e5ff'},
+  pelvis:   {name:'PELVIS',    ap:22,lat:35,badge:'#ff6b35'},
+  breast:   {name:'BREAST',    ap:20,lat:30,badge:'#ff88aa'},
+  spine:    {name:'SPINE',     ap:18,lat:30,badge:'#00e5ff'},
+};
+const TECH={
+  head:[
+    {id:'h-2dlat',fs:15,lbl:'Brain 2D',type:'2D',tag:'2D',e:'6MV',rx:200,fx:25,g:270,cw:true,fields:[{lbl:'RT LAT 270°',g:270},{lbl:'LT LAT 90°',g:90}]},
+    {id:'h-wbrt',fs:15, lbl:'Brain VMAT',type:'VMAT',tag:'VMAT',e:'6MV',rx:200,fx:25,g:179.9},
+    {id:'h-srt',fs:4,  lbl:'Brain SRT',type:'VMAT',tag:'SRT', e:'6FFF',rx:400,fx:5,g:179.9},
+  ],
+  headneck:[
+    {id:'hn-2d',fs:12,  lbl:'2D Laterals',type:'2D',tag:'2D',e:'6MV',rx:200,g:270,cw:true,fields:[{lbl:'RT LAT 270°',g:270},{lbl:'LT LAT 90°',g:90}]},
+    {id:'hn-vmat',fs:12,lbl:'VMAT',       type:'VMAT',tag:'VMAT',e:'6MV',rx:200,g:179.9},
+  ],
+  neckchest:[
+    {id:'nc-vmat',fs:12,lbl:'NPC VMAT',type:'VMAT',tag:'VMAT',e:'6MV',rx:200,fx:33,g:179.9},
+  ],
+  chest:[
+    {id:'ch-2d',fs:15,  lbl:'Chest 2D',type:'2D',tag:'2D',e:'6MV',rx:267,fx:15,g:0,fields:[{lbl:'AP 0°',g:0},{lbl:'PA 179.9°',g:179.9}]},
+    {id:'ch-vmat',fs:15,lbl:'Chest VMAT',type:'VMAT',tag:'VMAT',e:'6MV',rx:267,fx:15,g:179.9},
+    {id:'ch-sbrt',fs:8,lbl:'SBRT',  type:'VMAT',tag:'SBRT',e:'6MV',rx:1800,g:179.9},
+  ],
+  pelvis:[
+    {id:'cx-vmat',fs:16,  lbl:'Ca Cervix VMAT', type:'VMAT',tag:'VMAT', e:'10MV',rx:180,fx:25,g:179.9},
+    {id:'rc-lcrt',fs:16,  lbl:'Ca Rectum LCRT',  type:'VMAT',tag:'VMAT', e:'10MV',rx:180,fx:28,g:179.9},
+    {id:'rc-scprt',fs:14, lbl:'Ca Rectum SCPRT', type:'VMAT',tag:'SBRT', e:'6MV', rx:500,fx:5, g:179.9},
+    {id:'pros-conv',fs:12,lbl:'Prostate Conv',   type:'VMAT',tag:'VMAT', e:'10MV',rx:200,fx:28,g:179.9},
+    {id:'pros-hypo',fs:12,lbl:'Prostate Hypo',   type:'VMAT',tag:'VMAT', e:'10MV',rx:300,fx:20,g:179.9},
+    {id:'pros-sbrt',fs:10,lbl:'Prostate SBRT',   type:'VMAT',tag:'SBRT', e:'10FFF',rx:725,fx:5,g:179.9},
+
+  ],
+  breast:[
+    {id:'pv-2d',fs:14,  lbl:'Lt.Breast 2D', type:'2D',  tag:'2D',  e:'6MV',rx:265,fx:16,g:315,cw:true,fields:[{lbl:'Rt AP Obl 315°',g:315},{lbl:'Lt PA Obl 125°',g:125}]},
+    {id:'pv-vmat',fs:14,lbl:'Breast VMAT', type:'VMAT',tag:'VMAT',e:'6MV',rx:265,fx:16,g:179.9},
+  ],
+  spine:[
+    {id:'sp-ap',fs:8,  lbl:'Spine 2D', type:'2D',  tag:'2D',  e:'10MV',rx:400,fx:5,g:0,fields:[{lbl:'AP 0°',g:0},{lbl:'PA 179.9°',g:179.9}]},
+    {id:'sp-vmat',fs:8,lbl:'Spine VMAT',type:'VMAT',tag:'VMAT',e:'10MV',rx:400,fx:5,g:179.9},
+  ],
+};
+
+// ══════════ STATE ══════════
+const S={
+  energy:'10MV',gantry:179.9,region:'spine',techId:'sp-vmat',
+  fieldSize:10,rx:200,running:false,doseRate:600,
+  lastTime:null,muProgress:0,totalMU:0,
+  phase:'deliver',fieldIdx:0,fieldMUDone:[],
+  rotateFrom:0,rotateTo:0,rotateProgress:0,rotateDelta:0,
+  arcDir:1,arcMUDone:0,arcCount:0,
+  nTotal:0,nRemain:0,nRunning:false,nLast:null,neutronInit:0,nMUAccum:0,medPhysActive:false,medPhysClearTimer:null,
+  fffRunning:false,fffLast:null,alphaInit:0,alphaRemain:0,betaInit:0,betaRemain:0,
+};
+function getTech(){return TECH[S.region].find(t=>t.id===S.techId)||TECH[S.region][0];}
+
+// ══════════ PHYSICS ══════════
+function getThick(){const r=REG[S.region],a=((S.gantry%360)+360)%360;return r.ap+(r.lat-r.ap)*Math.abs(Math.sin(a*Math.PI/180));}
+function getTrans(t){return Math.exp(-(0.693/EP[S.energy].hvl)*t);}
+function calcMU(){
+  const ep=EP[S.energy],t=getThick(),d=t/2;
+  const tmr=Math.exp(-.014*(d-10));
+  const fs=Math.max(S.fieldSize,1);
+  const fsOF=fs<10?0.6+0.04*fs:fs<30?1.0+(fs-10)*0.004:1.08;
+  return Math.round((S.rx/100)/(fsOF*Math.max(tmr,.35))*100);
+}
+function calcNSec(mu){const ep=EP[S.energy];return ep.neutron?mu*ep.nF:0;}
+const LA=Math.LN2/(3*60),LB=Math.LN2/(10*60);
+
+// Gun current & pulse params per energy (approximate clinical values)
+const GUN={
+  '6MV': {mA:150,hz:200,kV:6, dr:600},
+  '10MV':{mA:190,hz:200,kV:10,dr:600},
+  '15MV':{mA:230,hz:200,kV:15,dr:600},
+  '18MV':{mA:270,hz:200,kV:18,dr:600},
+  '6FFF':{mA:200,hz:300,kV:6, dr:600},
+  '10FFF':{mA:240,hz:300,kV:10,dr:600},
+  '15FFF':{mA:280,hz:300,kV:15,dr:600},
+  '18FFF':{mA:310,hz:300,kV:18,dr:600},
+};
+
+// RF Waveform — Forward / Filled in cavity / Reflection (like oscilloscope)
+let waveCtx=null;
+let wavePhase=0; // animated phase offset for scrolling effect
+
+function initWave(){
+  const wc=document.getElementById('waveCanvas');
+  if(wc) waveCtx=wc.getContext('2d');
+}
+
+function drawRFWaveform(){
+  if(!waveCtx) return;
+  const W=143, H=80, isOn=S.running && S.phase!=='rotating';
+  const g=GUN[S.energy];
+  waveCtx.clearRect(0,0,W,H);
+  waveCtx.fillStyle='#060a12'; waveCtx.fillRect(0,0,W,H);
+
+  // Grid
+  waveCtx.strokeStyle='#1a2a40'; waveCtx.lineWidth=.5;
+  [H*.33,H*.66].forEach(y=>{
+    waveCtx.beginPath();waveCtx.moveTo(0,y);waveCtx.lineTo(W,y);waveCtx.stroke();
+  });
+  [W*.33,W*.66].forEach(x=>{
+    waveCtx.beginPath();waveCtx.moveTo(x,0);waveCtx.lineTo(x,H);waveCtx.stroke();
+  });
+
+  // Time label
+  waveCtx.fillStyle='#2a4060';waveCtx.font='6px Share Tech Mono';
+  waveCtx.textAlign='center';
+  waveCtx.fillText('100 μs/div',W/2,H-3);
+  waveCtx.textAlign='left';
+
+  if(!isOn){
+    // Beam OFF — flat baselines with labels
+    const labels=[{y:H*.15,col:'#00aaff44',lbl:'Forward'},
+                  {y:H*.45,col:'#ff44aa44',lbl:'Filled'},
+                  {y:H*.78,col:'#00ddaa44',lbl:'Reflection'}];
+    labels.forEach(({y,col,lbl})=>{
+      waveCtx.strokeStyle=col;waveCtx.lineWidth=1;
+      waveCtx.beginPath();waveCtx.moveTo(0,y);waveCtx.lineTo(W,y);waveCtx.stroke();
+      waveCtx.fillStyle=col;waveCtx.fillText(lbl,2,y-2);
+    });
+    return;
+  }
+
+  // Beam ON — RF pulse shape
+  // Pulse: rise at x=25px, fall at x=118px (pulse width ~65% of window)
+  const riseX=22, fallX=115;
+  const margin=3;
+
+  // --- Forward power (top, sharp rise + flat top with ripple) ---
+  const fwdTop = H*.08, fwdFlat = H*.28;
+  waveCtx.strokeStyle='#00aaff'; waveCtx.lineWidth=1.5;
+  waveCtx.shadowColor='#00aaff'; waveCtx.shadowBlur=4;
+  waveCtx.beginPath();
+  waveCtx.moveTo(0, fwdFlat);
+  waveCtx.lineTo(riseX-2, fwdFlat);
+  waveCtx.lineTo(riseX, fwdTop);          // fast rise
+  // ripple on top
+  for(let x=riseX;x<fallX;x+=3){
+    const ripple=Math.sin((x+wavePhase)*0.4)*1.2;
+    waveCtx.lineTo(x, fwdTop+ripple);
+  }
+  waveCtx.lineTo(fallX, fwdTop);
+  waveCtx.lineTo(fallX+2, fwdFlat);       // fast fall
+  waveCtx.lineTo(W, fwdFlat);
+  waveCtx.stroke(); waveCtx.shadowBlur=0;
+  waveCtx.fillStyle='#00aaff88';waveCtx.font='6px Share Tech Mono';
+  waveCtx.fillText('Forward',2,fwdTop+10);
+
+  // --- Filled in cavity (middle, slow rise then flat) ---
+  const filBot=H*.55, filTop=H*.38;
+  waveCtx.strokeStyle='#ff44aa'; waveCtx.lineWidth=1.5;
+  waveCtx.shadowColor='#ff44aa'; waveCtx.shadowBlur=4;
+  waveCtx.beginPath();
+  waveCtx.moveTo(0, filBot);
+  waveCtx.lineTo(riseX, filBot);
+  waveCtx.bezierCurveTo(riseX+18,filBot, riseX+20,filTop, riseX+22,filTop); // slow fill rise
+  // flat with tiny ripple
+  for(let x=riseX+22;x<fallX;x+=4){
+    const r=Math.sin((x+wavePhase)*0.35)*0.8;
+    waveCtx.lineTo(x, filTop+r);
+  }
+  waveCtx.lineTo(fallX, filTop);
+  waveCtx.lineTo(fallX+3, filBot);
+  waveCtx.lineTo(W, filBot);
+  waveCtx.stroke(); waveCtx.shadowBlur=0;
+  waveCtx.fillStyle='#ff44aa88';
+  waveCtx.fillText('Filled',2,filTop+10);
+
+  // --- Reflection (bottom, low level + spike at transitions) ---
+  const refBase=H*.90, refSpike=H*.68;
+  waveCtx.strokeStyle='#00ddaa'; waveCtx.lineWidth=1.5;
+  waveCtx.shadowColor='#00ddaa'; waveCtx.shadowBlur=4;
+  waveCtx.beginPath();
+  waveCtx.moveTo(0,refBase);
+  waveCtx.lineTo(riseX-1,refBase);
+  waveCtx.lineTo(riseX+1,refSpike);     // entry spike
+  waveCtx.lineTo(riseX+5,refBase+3);   // settle
+  for(let x=riseX+5;x<fallX-3;x+=4){   // low level hum
+    const r=Math.sin((x+wavePhase)*0.5)*1.5;
+    waveCtx.lineTo(x,refBase+3+r);
+  }
+  waveCtx.lineTo(fallX-2,refBase+3);
+  waveCtx.lineTo(fallX,refSpike+4);    // exit spike
+  waveCtx.lineTo(fallX+3,refBase);
+  waveCtx.lineTo(W,refBase);
+  waveCtx.stroke(); waveCtx.shadowBlur=0;
+  waveCtx.fillStyle='#00ddaa88';
+  waveCtx.fillText('Reflection',2,refSpike+10);
+
+  // Advance phase for animation
+  if(S.running) wavePhase+=0.8;
+}
+
+
+
+function updateLeftPanel(){
+  const ep=EP[S.energy],g=GUN[S.energy];
+  const thick=getThick(),trans=getTrans(thick),MU=calcMU(),t=(MU/S.doseRate)*60;
+  const tc=trans>.30?'var(--green)':trans>.15?'var(--yellow)':'var(--red)';
+
+  if(S.running && S.phase!=='rotating'){
+    document.getElementById('lpThick').innerHTML=thick.toFixed(1)+'<span class="lpunit">cm</span>';
+    document.getElementById('lpHVL').innerHTML=(thick/ep.hvl).toFixed(2)+'<span class="lpunit">HVL</span>';
+    document.getElementById('lpTrans').innerHTML=(trans*100).toFixed(1)+'<span class="lpunit">%</span>';
+    document.getElementById('lpTrans').style.color=tc;
+  } else {
+    document.getElementById('lpThick').innerHTML='—';
+    document.getElementById('lpHVL').innerHTML='—';
+    document.getElementById('lpTrans').innerHTML='—';
+    document.getElementById('lpTrans').style.color='var(--dim)';
+  }
+  if(S.running && S.phase!=='rotating'){
+    document.getElementById('lpMU').innerHTML=MU+'<span class="lpunit">MU</span>';
+    document.getElementById('lpTime').innerHTML=t.toFixed(1)+'<span class="lpunit">s</span>';
+  } else if(!S.running){
+    document.getElementById('lpMU').innerHTML='—';
+    document.getElementById('lpTime').innerHTML='—';
+  }
+  document.getElementById('lpDose').innerHTML=S.rx+'<span class="lpunit">cGy</span>';
+
+  const isOn=S.running;
+  document.getElementById('lpGun').innerHTML=(isOn?g.mA:0)+'<span class="lpunit">mA</span>';
+  document.getElementById('lpGun').style.color=isOn?'#39ff14':'var(--dim)';
+  document.getElementById('lpDR').innerHTML=(isOn?g.dr:0)+'<span class="lpunit">MU/min</span>';
+  document.getElementById('lpDR').style.color=isOn?'#39ff14':'var(--dim)';
+  document.getElementById('lpFreq').innerHTML=g.hz+'<span class="lpunit">Hz</span>';
+  document.getElementById('lpEkV').innerHTML=g.kV+'<span class="lpunit">MV</span>';
+
+  // Push to waveform
+  drawRFWaveform();
+}
+let gCanvas,gctx;
+window.addEventListener('load',()=>{
+  gCanvas=document.getElementById('gantryCanvas');
+  gctx=gCanvas.getContext('2d');
+  initWave();
+  selectTechById('sp-vmat');
+  setE('10MV');
+});
+
+// ══════════ MEDICAL PHYSICS ══════════
+
+const DMAX={'6MV':1.5,'10MV':2.5,'15MV':3.0,'18MV':3.3,'6FFF':1.3,'10FFF':2.2,'15FFF':2.8,'18FFF':3.1};
+
+function calcSc(fs){return Math.max(0.80,Math.min(1.08,1.0+0.003*(fs-10)));}
+function calcSp(fs){const x=fs-10;return Math.max(0.82,Math.min(1.06,1.0+0.006*x-0.00008*x*x));}
+function calcPenumbra(energy,fs){
+  const base={'6MV':6,'10MV':7,'15MV':8,'18MV':9,'6FFF':4,'10FFF':5,'15FFF':6,'18FFF':7};
+  return ((base[energy]||6)+(10-Math.min(fs,30))*0.05).toFixed(1);
+}
+function calcLeakage(){return (0.5+Math.abs(Math.sin(Date.now()/10000))*0.3).toFixed(2);}
+
+
+function renderInterlocks(){
+  const grid=document.getElementById('interlockGrid');if(!grid)return;
+  const STATUSES=[
+    {id:'il_door',  lbl:'Door Interlock',    ok:!S.running, note:S.running?'OPEN — beam active':'CLOSED'},
+    {id:'il_rmon',  lbl:'Radiation Monitor', ok:true,        note:'Active · 0.12 mSv/hr'},
+    {id:'il_mlc',   lbl:'MLC Position',      ok:true,        note:'All leaves verified'},
+    {id:'il_jaw',   lbl:'Jaw Symmetry',      ok:true,        note:'X/Y within ±0.5mm'},
+    {id:'il_mu',    lbl:'MU Chamber',        ok:true,        note:'IC1/IC2 matched'},
+    {id:'il_kvct',  lbl:'kV Imaging Ready',  ok:true,        note:'XVI online'},
+    {id:'il_couch', lbl:'Couch Position',    ok:true,        note:'IEC verified'},
+    {id:'il_laser', lbl:'Laser Alignment',   ok:true,        note:'ISO ±1mm'},
+  ];
+  grid.innerHTML=STATUSES.map(s=>{
+    const col=s.ok?'#44cc66':'#ff4444';
+    const notecol=s.ok?'#2a5a3a':'#5a2a2a';
+    return `<div style="display:flex;align-items:baseline;gap:5px;padding:2px 0;border-bottom:1px solid #0d1a0d;">
+      <span style="color:${col};font-size:9px;flex-shrink:0;">●</span>
+      <div>
+        <span style="font-family:var(--mono);font-size:8px;color:${col};">${s.lbl}</span>
+        <span style="font-family:var(--mono);font-size:7px;color:${notecol};margin-left:4px;">${s.note}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateRadiobio(){
+  const tech=getTech();
+  const fx=tech.fx||1;
+  const dosePerFx=tech.rx; // cGy/fx
+  const totalCGy=dosePerFx*fx;
+  const d=dosePerFx/100; // Gy/fx
+  const D=totalCGy/100;  // Total Gy
+
+  // Site-specific α/β
+  const AB_MAP={
+    'h-2dlat':10,'h-wbrt':10,'h-srt':10,
+    'hn-2d':10,'hn-vmat':10,
+    'nc-2d':10,'nc-vmat':10,
+    'ch-2d':10,'ch-vmat':10,'ch-sbrt':10,
+    'pv-2d':3.4,'pv-vmat':3.4,  // Breast α/β=3.4
+    'sp-ap':10,'sp-vmat':10,'cx-vmat':10,'rc-lcrt':10,'rc-scprt':10,'pros-conv':1.5,'pros-hypo':1.5,'pros-sbrt':1.5,
+  };
+  const ab=AB_MAP[tech.id]||10;
+
+  const BED=D*(1+d/ab);
+  const EQD2=BED/(1+2/ab);
+
+  // Site descriptions
+  const DESC={
+    'h-2dlat':'WBI · 2D Lateral · 25fx · 50Gy',
+    'h-wbrt': 'WBI · VMAT · 25fx · 50Gy',
+    'h-srt':  'Brain SRT · 5fx · 20Gy (Radiosurgery)',
+    'hn-2d':  'H&N 2D · 25fx',
+    'hn-vmat':'H&N VMAT · 25fx',
+    'nc-2d':  'NPC · 2D · 33fx · 66Gy (ICRU)',
+    'nc-vmat':'NPC · VMAT · 33fx · 66Gy (ICRU)',
+    'ch-2d':  'Lung · 2D · 15fx · 40Gy (Hypofractionation)',
+    'ch-vmat':'Lung · VMAT · 15fx · 40Gy',
+    'ch-sbrt':'Lung SBRT · 3fx · 54Gy (SABR)',
+    'pv-2d':  'Breast · 2D · 16fx · 42.4Gy (FAST-Forward)',
+    'pv-vmat':'Breast · VMAT · 16fx · 42.4Gy',
+    'sp-ap':  'Spine EMER · 2D · 5fx · 20Gy (ASTRO)',
+    'sp-vmat':'Spine EMER · VMAT · 5fx · 20Gy',
+    'cx-vmat':  'Ca Cervix VMAT · 25fx · 45Gy · EBRT + Brachy boost (IGRT)',
+    'rc-lcrt':  'Ca Rectum LCRT · 28fx · 50.4Gy · + concurrent chemo → surgery 6-8wk',
+    'rc-scprt': 'Ca Rectum SCPRT · 5fx · 25Gy · short course → surgery 1wk',
+    'pros-conv':'Prostate Conv · 28fx · 56Gy · Full bladder protocol · α/β=1.5',
+    'pros-hypo':'Prostate Hypo · 20fx · 60Gy · moderately hypofractionated',
+    'pros-sbrt':'Prostate SBRT · 5fx · 36.25Gy · PACE-B protocol',
+  };
+
+  document.getElementById('rbSiteLabel').textContent=DESC[tech.id]||tech.lbl;
+  document.getElementById('rbD').innerHTML=dosePerFx+'<span class="lpunit">cGy</span>';
+  document.getElementById('rbFx').textContent=fx+'  fx';
+  document.getElementById('rbTotal').innerHTML=totalCGy+'<span class="lpunit">cGy</span>';
+  document.getElementById('rbAB').innerHTML=ab+'<span class="lpunit">Gy</span>';
+  document.getElementById('rbDGy').innerHTML=d.toFixed(2)+'<span class="lpunit">Gy</span>';
+  document.getElementById('rbBED').innerHTML=BED.toFixed(2)+'<span class="lpunit">Gy</span>';
+  document.getElementById('rbEQD2').innerHTML=EQD2.toFixed(2)+'<span class="lpunit">Gy</span>';
+  document.getElementById('rbNote').textContent=
+    'BED='+BED.toFixed(1)+'Gy · EQD2='+EQD2.toFixed(1)+'Gy · α/β='+ab+' · d='+d.toFixed(2)+'Gy';
+}
+
+function updateMedPhysics(){
+  const fs=Math.max(S.fieldSize,1);
+  const sc=calcSc(fs),sp=calcSp(fs),tot=sc*sp;
+  document.getElementById('ofSc').textContent=sc.toFixed(3);
+  document.getElementById('ofSp').textContent=sp.toFixed(3);
+  document.getElementById('ofTotal').textContent=tot.toFixed(3);
+  document.getElementById('ofBar').style.width=Math.min(tot*80,100).toFixed(0)+'%';
+  document.getElementById('ofBar_lbl').textContent=tot.toFixed(3);
+
+  const dmax=DMAX[S.energy]||1.5,d=getThick()/2;
+  const tmr=Math.exp(-0.014*(d-10));
+  const pdd=(Math.exp(-0.014*(d-dmax))*100).toFixed(1);
+  document.getElementById('ddDmax').textContent=dmax.toFixed(1);
+  document.getElementById('ddTMR').textContent=tmr.toFixed(3);
+  document.getElementById('ddPDD').innerHTML=pdd+'<span class="lpunit">%</span>';
+
+  const ep=EP[S.energy],fff=ep.fff;
+  const pen=calcPenumbra(S.energy,fs),leak=calcLeakage();
+
+  // Labels above profile
+  document.getElementById('bqFlat').textContent='Flat:'+(fff?'N/A':'102.1%');
+  document.getElementById('bqSym').textContent='Sym:100.1%';
+  document.getElementById('bqPen').textContent='Pen:'+pen+'mm';
+  document.getElementById('bqLeak').textContent='Leak:'+leak+'%';
+
+  // Mini profile canvas
+  const pc=document.getElementById('profileCanvas');
+  if(pc){
+    const ctx=pc.getContext('2d'),W=pc.width,H=pc.height;
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle='#040c08';ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='#112211';ctx.lineWidth=.5;
+    [H*.25,H*.5,H*.75].forEach(y=>{ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();});
+    ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();
+    ctx.strokeStyle='#1a3a1a';ctx.setLineDash([3,3]);
+    [H*.12,H*.88].forEach(y=>{ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();});
+    ctx.setLineDash([]);
+    const penPx=parseFloat(pen)*2.5;
+    ctx.strokeStyle='#66cc44';ctx.lineWidth=2;ctx.shadowColor='#66cc44';ctx.shadowBlur=5;
+    ctx.beginPath();
+    for(let i=0;i<=W;i++){
+      const x=(i/W-0.5)*2;
+      let y;
+      if(fff){y=Math.exp(-2.5*x*x);}
+      else{
+        const sig=Math.max(penPx/W,0.04);
+        const l=1/(1+Math.exp(-(x+0.72)/sig));
+        const r=1/(1+Math.exp((x-0.72)/sig));
+        y=Math.min(l,r)*1.02;
+      }
+      const py=H*0.06+y*(H*0.86);
+      i===0?ctx.moveTo(i,H-py):ctx.lineTo(i,H-py);
+    }
+    ctx.stroke();ctx.shadowBlur=0;
+    // 50% dose indicator
+    ctx.strokeStyle='#2a4a2a';ctx.lineWidth=.8;ctx.setLineDash([2,4]);
+    ctx.beginPath();ctx.moveTo(0,H/2);ctx.lineTo(W,H/2);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='#447744';ctx.font='6px Share Tech Mono';
+    ctx.textAlign='left';ctx.fillText(fff?'FFF':'Flat',3,9);
+    ctx.textAlign='right';ctx.fillStyle='#aacc44';ctx.fillText('50%',W-2,H/2-2);
+  }
+
+  renderInterlocks();
+
+  const planned=calcMU(),delivered=Math.round(S.muProgress)||0,delta=delivered-planned;
+  document.getElementById('muPlan').textContent=planned;
+  document.getElementById('muDel').textContent=delivered;
+  document.getElementById('muDelta').textContent=(delta>=0?'+':'')+delta;
+  const vStat=document.getElementById('muVerifyStatus');
+  if(!delivered){vStat.textContent='';}
+  else if(Math.abs(delta)<=2){vStat.innerHTML='<span style="color:#44cc66;">✓ Within tolerance (±2 MU)</span>';}
+  else{vStat.innerHTML='<span style="color:#ff4444;">⚠ Δ exceeds tolerance</span>';}
+
+  updateRadiobio();
+}
+
+// ══════════ GANTRY CIRCLE ══════════
+function drawG(){
+  if(!gctx)return;
+  const cx=60,cy=60,R=50,ep=EP[S.energy];
+  gctx.clearRect(0,0,120,120);
+  gctx.fillStyle='#060a12';gctx.fillRect(0,0,120,120);
+  // Ring
+  gctx.strokeStyle='#1e3858';gctx.lineWidth=3;
+  gctx.beginPath();gctx.arc(cx,cy,R,0,Math.PI*2);gctx.stroke();
+  // Ticks
+  for(let i=0;i<36;i++){
+    const a=(i*10-90)*Math.PI/180,big=i%9===0;
+    gctx.strokeStyle=big?'#3a5878':'#1a2e48';gctx.lineWidth=big?1.5:.8;
+    gctx.beginPath();gctx.moveTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R);
+    gctx.lineTo(cx+Math.cos(a)*(R+(big?8:4)),cy+Math.sin(a)*(R+(big?8:4)));gctx.stroke();
+  }
+  // Labels
+  gctx.fillStyle='#3a5878';gctx.font='bold 7px Share Tech Mono';gctx.textAlign='center';
+  gctx.fillText('0',cx,cy-R-9);gctx.fillText('180',cx,cy+R+14);
+  gctx.fillText('270',cx+R+13,cy+3);gctx.fillText('90',cx-R-13,cy+3);
+
+  // Gantry angle
+  const gRad=(S.gantry-90)*Math.PI/180; // foot view: 90=RT, 270=LT
+  const headX=cx+Math.cos(gRad)*R;
+  const headY=cy+Math.sin(gRad)*R;
+  // Direction vectors
+  const ndX=(cx-headX)/R, ndY=(cy-headY)/R; // toward iso
+  const pX=-ndY, pY=ndX;                     // perpendicular
+
+  // Field size → half-width at iso (SAD=100cm, canvas R=62px → scale ~0.62px/cm)
+  const SAD_px=R; // source to iso = R pixels
+  const fs=Math.max(S.fieldSize,1);
+  const halfW=Math.min((fs/2)*(R/50),28); // scale: 10cm field → ~12px half-width
+
+  // Beam cone — only show when beam ON
+  if(S.running){
+    const trans=getTrans(getThick());
+    const entryA='55';
+    const eg=gctx.createLinearGradient(headX,headY,cx,cy);
+    eg.addColorStop(0,ep.color+'00');
+    eg.addColorStop(1,ep.color+entryA);
+    gctx.beginPath();
+    gctx.moveTo(headX+pX*halfW*0.15,headY+pY*halfW*0.15);
+    gctx.lineTo(cx+pX*halfW,cy+pY*halfW);
+    gctx.lineTo(cx-pX*halfW,cy-pY*halfW);
+    gctx.lineTo(headX-pX*halfW*0.15,headY-pY*halfW*0.15);
+    gctx.closePath();gctx.fillStyle=eg;gctx.fill();
+    // Exit
+    const exitA=Math.round(trans*0.6*255).toString(16).padStart(2,'0');
+    const exX=cx-ndX*R*0.9,exY=cy-ndY*R*0.9;
+    const xg=gctx.createLinearGradient(cx,cy,exX,exY);
+    xg.addColorStop(0,ep.color+exitA);xg.addColorStop(1,ep.color+'00');
+    gctx.beginPath();
+    gctx.moveTo(cx+pX*halfW,cy+pY*halfW);
+    gctx.lineTo(exX+pX*halfW*1.3,exY+pY*halfW*1.3);
+    gctx.lineTo(exX-pX*halfW*1.3,exY-pY*halfW*1.3);
+    gctx.lineTo(cx-pX*halfW,cy-pY*halfW);
+    gctx.closePath();gctx.fillStyle=xg;gctx.fill();
+  }
+
+  // Couch
+  gctx.fillStyle='#0e1e38';gctx.strokeStyle='#1a3050';gctx.lineWidth=1;
+  gctx.fillRect(cx-28,cy+8,56,7);gctx.strokeRect(cx-28,cy+8,56,7);
+  // Patient oval (ICRU)
+  const reg=REG[S.region];
+  const apR=Math.min(reg.ap/2*1.6,24),latR=Math.min(reg.lat/2*1.6,32);
+  gctx.fillStyle='#0d1e38';gctx.strokeStyle=reg.badge+'88';gctx.lineWidth=1.2;
+  gctx.beginPath();gctx.ellipse(cx,cy,latR,apR,0,0,Math.PI*2);gctx.fill();gctx.stroke();
+  // Region label
+  gctx.fillStyle=reg.badge+'cc';gctx.font='bold 7px Share Tech Mono';gctx.textAlign='center';
+  gctx.fillText(reg.name,cx,cy+3);
+  // ISO crosshair
+  gctx.strokeStyle='rgba(0,229,255,.5)';gctx.lineWidth=1;
+  gctx.beginPath();gctx.moveTo(cx-9,cy);gctx.lineTo(cx+9,cy);gctx.stroke();
+  gctx.beginPath();gctx.moveTo(cx,cy-9);gctx.lineTo(cx,cy+9);gctx.stroke();
+  // Linac head dot
+  gctx.fillStyle='#00e5ff';gctx.shadowColor='#00e5ff';gctx.shadowBlur=16;
+  gctx.beginPath();gctx.arc(headX,headY,7,0,Math.PI*2);gctx.fill();gctx.shadowBlur=0;
+  // Degree label
+  document.getElementById('gDeg').textContent=S.gantry.toFixed(1)+'°';
+}
+
+function setControlsDisabled(disabled){
+  ['techSelect','energySelect','drSelect'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el){el.disabled=disabled;el.style.opacity=disabled?'0.35':'';}
+  });
+}
+
+// ══════════ AUDIO ══════════
+let audioCtx=null;
+let beepInterval=null;
+
+function getAudioCtx(){
+  if(!audioCtx) audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function beepOnce(){
+  try{
+    const ctx=getAudioCtx();
+    const t=ctx.currentTime;
+    // Beep 1 — short high tone 880Hz
+    const o1=ctx.createOscillator(),g1=ctx.createGain();
+    o1.connect(g1);g1.connect(ctx.destination);
+    o1.type='sine';o1.frequency.setValueAtTime(880,t);
+    g1.gain.setValueAtTime(0,t);
+    g1.gain.linearRampToValueAtTime(0.18,t+0.008);
+    g1.gain.setValueAtTime(0.18,t+0.06);
+    g1.gain.linearRampToValueAtTime(0,t+0.10);
+    o1.start(t);o1.stop(t+0.11);
+    // Beep 2 — lower 660Hz ตาม 120ms หลัง
+    const o2=ctx.createOscillator(),g2=ctx.createGain();
+    o2.connect(g2);g2.connect(ctx.destination);
+    o2.type='sine';o2.frequency.setValueAtTime(660,t+0.13);
+    g2.gain.setValueAtTime(0,t+0.13);
+    g2.gain.linearRampToValueAtTime(0.14,t+0.138);
+    g2.gain.setValueAtTime(0.14,t+0.19);
+    g2.gain.linearRampToValueAtTime(0,t+0.23);
+    o2.start(t+0.13);o2.stop(t+0.24);
+  } catch(e){}
+}
+
+function startBeepSound(){
+  beepOnce();
+  beepInterval=setInterval(beepOnce, 2500); // ห่างๆ ไม่รำคาญ
+}
+
+function stopBeepSound(){
+  if(beepInterval){clearInterval(beepInterval);beepInterval=null;}
+}
+
+// ══════════ GANTRY WHIRR SOUND ══════════
+let gantryWhirrNode=null;
+let gantryWhirrGain=null;
+
+function startGantryWhirr(){
+  try{
+    const ctx=getAudioCtx();
+    const osc=ctx.createOscillator();
+    const gain=ctx.createGain();
+    osc.connect(gain);gain.connect(ctx.destination);
+    osc.type='sawtooth'; // เสียง saw = วี๊ดดดด
+    osc.frequency.setValueAtTime(600,ctx.currentTime);
+    gain.gain.setValueAtTime(0,ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.05,ctx.currentTime+0.15);
+    osc.start();
+    gantryWhirrNode=osc;
+    gantryWhirrGain=gain;
+  } catch(e){}
+}
+
+function stopGantryWhirr(){
+  try{
+    if(gantryWhirrGain){
+      const ctx=getAudioCtx();
+      gantryWhirrGain.gain.setValueAtTime(gantryWhirrGain.gain.value,ctx.currentTime);
+      gantryWhirrGain.gain.linearRampToValueAtTime(0,ctx.currentTime+0.2);
+      setTimeout(()=>{
+        try{if(gantryWhirrNode){gantryWhirrNode.stop();gantryWhirrNode=null;gantryWhirrGain=null;}}catch(e){}
+      },250);
+    }
+  } catch(e){}
+}
+
+// ══════════ BEAM ANIMATION ══════════
+function toggleRun(){
+  S.running=!S.running;
+  const btn=document.getElementById('runBtn');
+  if(S.running){
+    btn.textContent='⏹ CLEAR';btn.classList.add('running');
+    document.getElementById('beamBadge').innerHTML='☢ BEAM ON';document.getElementById('beamBadge').className='bbadge on';
+    document.getElementById('fsSlider').disabled=true;
+    document.getElementById('rxSlider').disabled=true;
+    setControlsDisabled(true);
+    S.muProgress=0;S.lastTime=null;S.totalMU=calcMU();S.nMUAccum=0;
+    // Activate med physics display
+    if(S.medPhysClearTimer){clearTimeout(S.medPhysClearTimer);S.medPhysClearTimer=null;}
+    S.medPhysActive=true;
+    S.arcDir=-1;S.arcMUDone=0;S.arcCount=1; // VMAT starts CCW
+    const tech=getTech();
+    if(tech.type==='2D'){S.fieldIdx=0;S.phase='deliver';S.fieldMUDone=tech.fields.map(()=>0);S.gantry=tech.fields[0].g;}
+    else{S.phase='deliver';document.getElementById('modeBadge').textContent='RapidArc — Arc 1';}
+    renderPills();requestAnimationFrame(animBeam);
+    startBeepSound();
+  } else {
+    btn.textContent='⚡ ON BEAM';btn.classList.remove('running');
+    document.getElementById('beamBadge').textContent='✓ CLEAR';document.getElementById('beamBadge').className='bbadge off';
+    document.getElementById('fsSlider').disabled=false;
+    document.getElementById('rxSlider').disabled=false;
+    setControlsDisabled(false);
+    stopBeepSound();
+    stopGantryWhirr();
+    const tech=getTech();
+    // Reset everything to initial state
+    S.gantry = tech.type==='VMAT' ? 179.9 : tech.fields[0].g;
+    S.arcDir=-1;S.arcMUDone=0;S.arcCount=0;
+    S.muProgress=0;S.totalMU=0;S.nMUAccum=0;
+    S.fieldIdx=0;S.fieldMUDone=[];S.phase='deliver';
+    // Reset MU bar
+    document.getElementById('muFill').style.width='0%';
+    document.getElementById('muLbl').textContent='0 / 0';
+    document.getElementById('fstatusBar').innerHTML='';
+    document.getElementById('modeBadge').textContent=tech.type==='2D'?'2D — '+tech.fields.map(f=>f.lbl).join(' → '):'VMAT — RapidArc';
+    // Reset neutron & FFF (stop countdowns)
+    S.nRunning=false;S.nRemain=0;S.nTotal=0;
+    S.fffRunning=false;
+    document.getElementById('ntimer').textContent='—';
+    document.getElementById('ntimer').style.color='var(--dim)';
+    document.getElementById('nbarF').style.width='0%';
+    // Clear med physics immediately
+    if(S.medPhysClearTimer) clearTimeout(S.medPhysClearTimer);
+    clearMedPhysics();
+    update();
+  }
+}
+
+function animBeam(ts){
+  if(!S.running)return;
+  if(!S.lastTime)S.lastTime=ts;
+  const dt=(ts-S.lastTime)/1000;S.lastTime=ts;
+  const dMU=(S.doseRate/60)*dt; // MU per second based on selected dose rate
+  const tech=getTech();
+  if(tech.type==='2D'){
+    const muPF=S.totalMU/tech.fields.length;
+    if(S.phase==='deliver'){
+      // Beam ON during delivery
+      document.getElementById('beamBadge').innerHTML='☢ BEAM ON';
+      document.getElementById('beamBadge').className='bbadge on';
+      S.muProgress+=dMU;S.fieldMUDone[S.fieldIdx]=(S.fieldMUDone[S.fieldIdx]||0)+dMU;
+      // สะสม MU เฉยๆ — ห้ามเรียก startNeutron ระหว่าง deliver
+      if(EP[S.energy].neutron) S.nMUAccum+=dMU;
+      if(S.fieldMUDone[S.fieldIdx]>=muPF){
+        if(S.fieldIdx<tech.fields.length-1){
+          S.phase='rotating';S.rotateFrom=S.gantry;S.rotateTo=tech.fields[S.fieldIdx+1].g;S.rotateProgress=0;
+          // คำนวณ delta ก่อน increment fieldIdx
+          let rd=((S.rotateTo-S.rotateFrom+540)%360)-180;
+          // ambiguous ±180: default CCW, แต่ถ้า cw:true → CW
+          if(Math.abs(rd)===180) rd = tech.cw ? 180 : -180;
+          // ถ้า cw:true และได้ค่า negative → flip เป็น positive (CW)
+          else if(tech.cw && rd<0) rd=rd+360;
+          S.rotateDelta=rd;
+          S.fieldIdx++;
+          document.getElementById('beamBadge').textContent='○ ROTATING...';
+          document.getElementById('beamBadge').className='bbadge rotating';
+          stopBeepSound();
+          startGantryWhirr();
+          // AP off → countdown เริ่มลดทันทีจาก MU ที่สะสมไว้
+          // (nRunning จะเป็น true อยู่แล้วจาก real-time accumulation ระหว่าง AP)
+          renderPills();
+        } else {finishBeam();return;}
+      }
+    } else {
+      // Rotating — ใช้ rotateDelta ที่คำนวณไว้ตอนเริ่ม
+      const d=S.rotateDelta;
+      S.rotateProgress+=20*dt;S.gantry=((S.rotateFrom+Math.min(S.rotateProgress,Math.abs(d))*Math.sign(d))+360)%360;
+      if(S.rotateProgress>=Math.abs(d)){
+        S.gantry=((S.rotateTo%360)+360)%360;
+        S.phase='deliver';
+        stopGantryWhirr();
+        document.getElementById('beamBadge').innerHTML='☢ BEAM ON';
+        document.getElementById('beamBadge').className='bbadge on';
+            startBeepSound();
+        renderPills();
+      }
+    }
+  } else {
+    // ══ VMAT RapidArc ══
+    // เริ่ม 179.9° → CCW ก่อน → bounce ที่ ~1.9° → CW → bounce ที่ ~179.9° → วนจนครบ
+    // ห้ามข้าม 179.9↔180.1 เด็ดขาด
+    S.muProgress+=dMU;
+    const speed=12*(S.doseRate/600);
+    S.gantry+=speed*dt*S.arcDir;
+    S.arcMUDone+=speed*dt;
+    if(S.arcMUDone>=358){
+      S.arcDir*=-1;
+      S.arcMUDone=0;
+      S.arcCount++;
+      document.getElementById('modeBadge').textContent='RapidArc — Arc '+S.arcCount;
+    }
+    S.gantry=((S.gantry%360)+360)%360;
+    // Hard clamp: ห้ามข้าม 179.9→180
+    if(S.gantry>179.9 && S.gantry<181.0){
+      S.gantry=179.9;
+      S.arcDir*=-1;
+      S.arcMUDone=0;
+    }
+    if(S.muProgress>=S.totalMU){finishBeam();return;}
+  }
+  const pct=Math.min(S.muProgress/S.totalMU*100,100);
+  document.getElementById('muFill').style.width=pct.toFixed(1)+'%';
+  document.getElementById('muLbl').textContent=Math.round(S.muProgress)+' / '+S.totalMU;
+  update();if(S.running)requestAnimationFrame(animBeam);
+}
+
+function finishBeam(){
+  stopBeepSound();
+  stopGantryWhirr();
+  const mu=S.totalMU;S.running=false;
+  document.getElementById('runBtn').textContent='⚡ ON BEAM';document.getElementById('runBtn').classList.remove('running');
+  document.getElementById('beamBadge').textContent='✓ CLEAR';document.getElementById('beamBadge').className='bbadge off';
+  document.getElementById('muFill').style.width='100%';document.getElementById('muLbl').textContent=mu+' / '+mu+' ✓';
+  document.getElementById('fstatusBar').innerHTML='';
+  document.getElementById('fsSlider').disabled=false;
+  document.getElementById('rxSlider').disabled=false;
+  setControlsDisabled(false);
+  const tech=getTech();
+  S.gantry=tech.type==='VMAT'?179.9:tech.fields[0].g;
+  S.arcDir=1;S.arcMUDone=0;S.arcCount=0;
+  if(tech.type==='VMAT'){
+    startNeutron(mu);
+    startFFFDecay(mu);
+  } else {
+    // 2D — ฉายครบทุก field แล้ว เริ่ม neutron decay ครั้งเดียว
+    startNeutron(mu);
+    startFFFDecay(mu);
+  }
+  // Clear med physics after 5s
+  if(S.medPhysClearTimer) clearTimeout(S.medPhysClearTimer);
+  S.medPhysClearTimer=setTimeout(()=>{clearMedPhysics();update();},10000);
+  update();
+}
+
+function renderPills(){
+  const tech=getTech();
+  if(tech.type!=='2D'){document.getElementById('fstatusBar').innerHTML='';return;}
+  const muPF=S.totalMU/tech.fields.length;
+  document.getElementById('fstatusBar').innerHTML=tech.fields.map((f,i)=>{
+    const done=(S.fieldMUDone[i]||0)>=muPF,act=i===S.fieldIdx&&S.phase==='deliver',mov=i===S.fieldIdx&&S.phase==='rotating';
+    return`<div class="fpill ${done?'done':act?'delivering':mov?'moving':''}">${f.lbl}</div>${i<tech.fields.length-1?'<span style="color:var(--dim);font-size:9px">→</span>':''}`;
+  }).join('');
+}
+
+// ══════════ NEUTRON + FFF DECAY ══════════
+function startNeutron(mu){
+  const sec=calcNSec(mu);
+  if(!sec){
+    // energy ไม่มี neutron — ถ้า countdown ยังเดินอยู่ก็ปล่อยต่อ
+    if(!S.nRunning){
+      document.getElementById('ntimer').textContent='—';document.getElementById('ntimer').style.color='var(--dim)';
+      document.getElementById('nsub').textContent=S.energy+' — ไม่มี neutron';document.getElementById('nbarF').style.width='0%';
+      document.getElementById('rneutV').textContent='—';document.getElementById('rneutB').style.width='0%';
+    }
+    return;
+  }
+  if(S.nRunning){
+    // countdown เดินอยู่แล้ว — บวก sec เพิ่ม (อาจเป็น dMU เล็กๆ per frame)
+    const extra=sec;
+    S.nTotal+=extra;
+    S.nRemain+=extra; // เพิ่ม remain ด้วย = ค่อยๆ ขึ้นตาม MU ที่ยิงจริง
+    S.neutronInit+=((RADS.neut[S.energy]||0)*mu/1000);
+    return;
+  }
+  // เริ่มใหม่
+  S.nTotal=sec;S.nRemain=sec;S.nRunning=true;S.nLast=null;
+  S.neutronInit=(RADS.neut[S.energy]||0)*mu/1000;
+  requestAnimationFrame(animNeutron);
+}
+function animNeutron(ts){
+  if(!S.nRunning)return;
+  if(!S.nLast)S.nLast=ts;
+  const dt=(ts-S.nLast)/1000;S.nLast=ts;
+  S.nRemain=Math.max(0,S.nRemain-dt);
+  const pct=(S.nRemain/S.nTotal)*100;
+  const mm=Math.floor(S.nRemain/60),ss=Math.floor(S.nRemain%60);
+  const col=pct>60?'var(--neutron)':pct>25?'var(--orange)':'var(--yellow)';
+  const el=document.getElementById('ntimer');
+  el.textContent=String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');
+  // ไม่ set style.color inline — ให้ CSS animation blink ทำงานได้
+  // แค่เปลี่ยน CSS variable ผ่าน class แทน
+  el.style.removeProperty('color');
+  el.style.setProperty('--blink-col', col);
+  document.getElementById('nsub').textContent=S.energy+' · '+(S.nTotal/60).toFixed(1)+'min · รอก่อนเข้า';
+  document.getElementById('nbarF').style.width=pct.toFixed(1)+'%';document.getElementById('nbarF').style.background=col;
+  const LN=Math.LN2/(S.nTotal/3.32),nNow=S.neutronInit*Math.exp(-LN*(S.nTotal-S.nRemain));
+  document.getElementById('rneutV').textContent=nNow.toFixed(4);document.getElementById('rneutV').style.color=col;
+  document.getElementById('rneutS').textContent='decaying · '+Math.round(pct)+'% remain';
+  document.getElementById('rneutB').style.width=Math.min(nNow/Math.max(S.neutronInit,.001)*100,100).toFixed(1)+'%';
+  document.getElementById('rneutB').style.background=col;
+  if(S.nRemain<=0){
+    S.nRunning=false;
+        el.textContent='00:00';el.style.color='var(--green)';
+    document.getElementById('nsub').textContent='✓ CLEAR — เข้าได้แล้ว';document.getElementById('nbarF').style.width='0%';
+    document.getElementById('rneutV').textContent='0.000';document.getElementById('rneutV').style.color='var(--green)';
+    document.getElementById('rneutS').textContent='✓ Cleared';document.getElementById('rneutB').style.width='0%';return;
+  }
+  requestAnimationFrame(animNeutron);
+}
+function startFFFDecay(mu){
+  const ep=EP[S.energy];if(!ep.alpha&&!ep.beta){S.fffRunning=false;return;}
+  S.alphaInit=(RADS.alpha[S.energy]||0)*mu/1000;S.alphaRemain=S.alphaInit;
+  S.betaInit=(RADS.beta[S.energy]||0)*mu/1000;S.betaRemain=S.betaInit;
+  S.fffRunning=true;S.fffLast=null;requestAnimationFrame(animFFF);
+}
+function animFFF(ts){
+  if(!S.fffRunning)return;
+  if(!S.fffLast)S.fffLast=ts;
+  const dt=(ts-S.fffLast)/1000;S.fffLast=ts;
+  S.alphaRemain=Math.max(0,S.alphaRemain*Math.exp(-LA*dt));
+  S.betaRemain=Math.max(0,S.betaRemain*Math.exp(-LB*dt));
+  const af=S.alphaInit>0?S.alphaRemain/S.alphaInit:0,bf=S.betaInit>0?S.betaRemain/S.betaInit:0;
+  const ac=af>.5?'#ff9944':af>.2?'#ffd700':'#39ff14',bc=bf>.5?'#cc88ff':bf>.2?'#ffd700':'#39ff14';
+  document.getElementById('ralphaV').textContent=S.alphaRemain.toFixed(4);document.getElementById('ralphaV').style.color=ac;
+  document.getElementById('ralphaS').textContent='T½=3min · '+Math.round(af*100)+'% remain';
+  document.getElementById('ralphaB').style.width=Math.min(af*100,100).toFixed(1)+'%';document.getElementById('ralphaB').style.background=ac;
+  document.getElementById('rbetaV').textContent=S.betaRemain.toFixed(4);document.getElementById('rbetaV').style.color=bc;
+  document.getElementById('rbetaS').textContent='T½=10min · '+Math.round(bf*100)+'% remain';
+  document.getElementById('rbetaB').style.width=Math.min(bf*100,100).toFixed(1)+'%';document.getElementById('rbetaB').style.background=bc;
+  if(S.alphaRemain<=.0001&&S.betaRemain<=.0001){
+    S.fffRunning=false;
+    ['ralphaV','rbetaV'].forEach(id=>{document.getElementById(id).textContent='0.0000';document.getElementById(id).style.color='var(--green)';});
+    ['ralphaS','rbetaS'].forEach(id=>document.getElementById(id).textContent='✓ Cleared');
+    ['ralphaB','rbetaB'].forEach(id=>document.getElementById(id).style.width='0%');return;
+  }
+  requestAnimationFrame(animFFF);
+}
+
+// ══════════ SETTERS ══════════
+function setE(e){
+  S.energy=e;
+  const sel=document.getElementById('energySelect');
+  if(sel) sel.value=e;
+  if(!S.running){
+    const tech=getTech();
+    if(tech.type==='VMAT') S.gantry=180;
+  }
+  update();
+}
+function setDR(v){if(S.running)return;S.doseRate=parseInt(v);update();}
+function setFS(v){if(S.running)return;S.fieldSize=parseFloat(v);document.getElementById('fsVal').textContent=parseFloat(v).toFixed(1);update();}
+function setRx(v){if(S.running)return;S.rx=parseInt(v);document.getElementById('rxVal').textContent=v;update();}
+
+
+
+
+// Flat lookup: techId → {region, tech}
+const TECH_FLAT = {};
+Object.keys(TECH).forEach(region => {
+  TECH[region].forEach(tech => { TECH_FLAT[tech.id] = {region, tech}; });
+});
+
+function selectTechById(id){
+  const entry = TECH_FLAT[id];
+  if(!entry) return;
+  S.region = entry.region;
+  S.techId = id;
+  applyTech(entry.tech);
+}
+function applyTech(tech){
+  // Stop beam if running
+  if(S.running){
+    S.running=false;
+    document.getElementById('runBtn').textContent='⚡ ON BEAM';
+    document.getElementById('runBtn').classList.remove('running');
+    document.getElementById('beamBadge').textContent='✓ CLEAR';
+    document.getElementById('beamBadge').className='bbadge off';
+  }
+  // Clear med physics display immediately on tech change
+  if(S.medPhysClearTimer){clearTimeout(S.medPhysClearTimer);S.medPhysClearTimer=null;}
+  clearMedPhysics();
+  // Reset gantry to tech start angle
+  S.gantry=tech.g;
+  S.rx=tech.rx;S.fieldIdx=0;S.fieldMUDone=[];
+  if(tech.fs){S.fieldSize=tech.fs;document.getElementById('fsSlider').value=tech.fs;document.getElementById('fsVal').textContent=tech.fs;}
+  S.arcDir=1;S.arcMUDone=0;S.arcCount=0;
+  S.muProgress=0;
+  document.getElementById('rxSlider').value=tech.rx;document.getElementById('rxVal').textContent=tech.rx;
+  document.getElementById('fstatusBar').innerHTML='';
+  document.getElementById('muFill').style.width='0%';document.getElementById('muLbl').textContent='0 / 0';
+  document.getElementById('modeBadge').textContent=tech.type==='2D'?'2D — '+tech.fields.map(f=>f.lbl).join(' → '):'VMAT — RapidArc';
+  setE(tech.e);
+}
+
+// ══════════ UPDATE ══════════
+
+function clearMedPhysics(){
+  ['ofSc','ofSp','ofTotal','ofBar_lbl','ddDmax','ddTMR','ddPDD',
+   'bqFlat','bqSym','bqPen','bqLeak'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.textContent='—';
+  });
+  document.getElementById('ofBar').style.width='0%';
+  const pc=document.getElementById('profileCanvas');
+  if(pc){const ctx=pc.getContext('2d');ctx.clearRect(0,0,pc.width,pc.height);
+    ctx.fillStyle='#040c08';ctx.fillRect(0,0,pc.width,pc.height);}
+  S.medPhysActive=false;
+}
+function update(){
+  const reg=REG[S.region],ep=EP[S.energy];
+  const thick=getThick(),trans=getTrans(thick),MU=calcMU(),t=(MU/S.doseRate)*60;
+  const tc=trans>.30?'var(--green)':trans>.15?'var(--yellow)':'var(--red)';
+  document.getElementById('rbadge').textContent=reg.name;
+  document.getElementById('rbadge').style.borderColor=reg.badge;
+  document.getElementById('rbadge').style.color=reg.badge;
+  document.getElementById('neutronWarn').style.display=ep.neutron?'block':'none';
+  // Neutron preview
+  if(!S.nRunning){
+    if(ep.neutron){
+      const sec=calcNSec(MU),mm=Math.floor(sec/60),ss=Math.floor(sec%60);
+      document.getElementById('ntimer').textContent=String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');document.getElementById('ntimer').style.color='var(--neutron)';
+      document.getElementById('nsub').textContent=S.energy+' · est. (กด ON BEAM เพื่อนับจริง)';
+      document.getElementById('nbarF').style.width='100%';document.getElementById('nbarF').style.background='var(--neutron)';
+    } else {
+      document.getElementById('ntimer').textContent='—';document.getElementById('ntimer').style.color='var(--dim)';
+      document.getElementById('nsub').textContent=S.energy+' — ไม่มี neutron';document.getElementById('nbarF').style.width='0%';
+    }
+  }
+  // X-ray
+  // X-Ray Scatter — 0 เมื่อ beam off, realtime เมื่อ beam on
+  if(!S.running || S.phase==='rotating'){
+    document.getElementById('rxrayV').textContent='0.000';
+    document.getElementById('rxrayS').textContent='Beam OFF — no scatter';
+    document.getElementById('rxrayB').style.width='0%';
+  } else {
+    // Scatter เพิ่มชัดตาม path length — lateral path ยาวกว่า AP/PA มาก
+    // ใช้ exponential แทน linear: scatter ∝ e^(μ·thick) - 1
+    const mu_scatter=0.032; // effective scatter coeff cm⁻¹
+    const xpct=(RADS.xray[S.energy]||.10)*(Math.exp(mu_scatter*thick)-1)/2.5;
+    document.getElementById('rxrayV').textContent=xpct.toFixed(3);
+    document.getElementById('rxrayS').textContent='Compton @1m · path='+thick.toFixed(1)+'cm';
+    document.getElementById('rxrayB').style.width=Math.min(xpct*350,100).toFixed(0)+'%';
+  }
+  // Neutron card
+  // Show/hide entire neutron section
+  const showNeut = ep.neutron || S.nRunning;
+  document.getElementById('neutronSection').style.display = showNeut ? '' : 'none';
+  document.getElementById('neutronHr').style.display = showNeut ? '' : 'none';
+  if(ep.neutron&&!S.nRunning){
+    const nv=(RADS.neut[S.energy]||0)*MU/1000;
+    document.getElementById('rneutV').textContent=nv.toFixed(3);document.getElementById('rneutV').style.color='var(--neutron)';
+    document.getElementById('rneutS').textContent='@iso · clear='+(calcNSec(MU)/60).toFixed(1)+'min';
+    document.getElementById('rneutB').style.width=Math.min(nv*20,100).toFixed(0)+'%';document.getElementById('rneutB').style.background='var(--neutron)';
+  } else if(!ep.neutron){document.getElementById('rneutV').textContent='—';document.getElementById('rneutB').style.width='0%';}
+  // Alpha
+  // Show/hide FFF section
+  document.getElementById('fffSection').style.display = ep.alpha ? '' : 'none';
+  if(ep.alpha&&!S.fffRunning){const av=(RADS.alpha[S.energy]||0)*MU/1000;document.getElementById('ralphaV').textContent=av.toFixed(4);document.getElementById('ralphaV').style.color='#ff9944';document.getElementById('ralphaS').textContent='T½=3min';document.getElementById('ralphaB').style.width=Math.min(av*2000,100).toFixed(0)+'%';document.getElementById('ralphaB').style.background='#ff9944';}
+  else if(!ep.alpha){document.getElementById('ralphaV').textContent='—';document.getElementById('ralphaB').style.width='0%';}
+  // Beta
+
+  if(ep.beta&&!S.fffRunning){const bv=(RADS.beta[S.energy]||0)*MU/1000;document.getElementById('rbetaV').textContent=bv.toFixed(4);document.getElementById('rbetaV').style.color='#cc88ff';document.getElementById('rbetaS').textContent='T½=10min';document.getElementById('rbetaB').style.width=Math.min(bv*50,100).toFixed(0)+'%';document.getElementById('rbetaB').style.background='#cc88ff';}
+  else if(!ep.beta){document.getElementById('rbetaV').textContent='—';document.getElementById('rbetaB').style.width='0%';}
+
+  drawG();
+  updateLeftPanel();
+  if(S.medPhysActive) updateMedPhysics();
+}
+</script>
+</body>
+</html>
